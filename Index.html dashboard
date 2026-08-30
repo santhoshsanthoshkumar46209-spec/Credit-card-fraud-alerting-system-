@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTRY // Credit Card Fraud Alert Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg-void:#0B0F14;
+    --bg-panel:#121821;
+    --bg-panel-raised:#161E29;
+    --border-hair:#232C38;
+    --border-hair-soft:#1A222C;
+    --text-primary:#E7ECF2;
+    --text-muted:#7C8896;
+    --text-dim:#4A5563;
+    --accent-alert:#FF4F5E;
+    --accent-alert-dim:rgba(255,79,94,0.14);
+    --accent-amber:#F5A623;
+    --accent-amber-dim:rgba(245,166,35,0.14);
+    --accent-safe:#35D48A;
+    --accent-safe-dim:rgba(53,212,138,0.14);
+    --accent-signal:#4FD1FF;
+    --accent-signal-dim:rgba(79,209,255,0.12);
+    --font-display:'Space Grotesk',sans-serif;
+    --font-body:'Inter',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(79,209,255,0.06), transparent),
+      radial-gradient(ellipse 700px 500px at 100% 0%, rgba(255,79,94,0.05), transparent),
+      var(--bg-void);
+    color:var(--text-primary);
+    font-family:var(--font-body);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  ::selection{background:var(--accent-signal-dim);color:var(--accent-signal);}
+
+  a{color:inherit;}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:16px 28px;
+    border-bottom:1px solid var(--border-hair);
+    background:rgba(11,15,20,0.85);
+    backdrop-filter:blur(10px);
+    position:sticky;
+    top:0;
+    z-index:50;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+
+  .brand{display:flex;align-items:center;gap:12px;}
+
+  .brand-mark{
+    width:34px;height:34px;
+    border-radius:8px;
+    background:linear-gradient(145deg, var(--accent-signal), #1a7fa3);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:15px;
+    color:#02141C;
+    box-shadow:0 0 0 1px rgba(79,209,255,0.35), 0 6px 18px -4px rgba(79,209,255,0.4);
+  }
+
+  .brand-text h1{
+    font-family:var(--font-display);
+    font-size:16px;
+    font-weight:700;
+    letter-spacing:0.06em;
+  }
+  .brand-text p{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:var(--text-muted);
+    letter-spacing:0.04em;
+    margin-top:1px;
+  }
+
+  .status-cluster{display:flex;align-items:center;gap:22px;flex-wrap:wrap;}
+
+  .status-pill{
+    display:flex;align-items:center;gap:7px;
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--text-muted);
+    letter-spacing:0.02em;
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-safe);box-shadow:0 0 8px var(--accent-safe);animation:pulse-dot 2s infinite;}
+  @keyframes pulse-dot{0%,100%{opacity:1;}50%{opacity:0.4;}}
+
+  #clock{font-family:var(--font-mono);font-size:12px;color:var(--text-primary);letter-spacing:0.03em;}
+
+  /* ---------- Layout ---------- */
+  .shell{max-width:1400px;margin:0 auto;padding:26px 28px 60px;}
+
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:12px;
+  }
+  .eyebrow::after{content:"";flex:1;height:1px;background:var(--border-hair-soft);}
+
+  /* ---------- KPI row ---------- */
+  .kpi-row{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:14px;
+    margin-bottom:30px;
+  }
+  .kpi-card{
+    background:var(--bg-panel);
+    border:1px solid var(--border-hair);
+    border-radius:12px;
+    padding:18px 20px;
+    position:relative;
+    overflow:hidden;
+  }
+  .kpi-card::before{
+    content:"";
+    position:absolute;top:0;left:0;width:100%;height:2px;
+    background:var(--kpi-accent, var(--accent-signal));
+    opacity:0.7;
+  }
+  .kpi-label{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:var(--text-muted);
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+  .kpi-value{
+    font-family:var(--font-display);
+    font-size:30px;
+    font-weight:700;
+    line-height:1;
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+  }
+  .kpi-value small{font-family:var(--font-body);font-size:13px;font-weight:500;color:var(--text-muted);}
+  .kpi-delta{
+    font-family:var(--font-mono);
+    font-size:11px;
+    margin-top:9px;
+    color:var(--accent-safe);
+  }
+  .kpi-delta.down{color:var(--accent-alert);}
+
+  /* ---------- Main grid ---------- */
+  .main-grid{
+    display:grid;
+    grid-template-columns:1.65fr 1fr;
+    gap:18px;
+    align-items:start;
+  }
+
+  .panel{
+    background:var(--bg-panel);
+    border:1px solid var(--border-hair);
+    border-radius:12px;
+    overflow:hidden;
+  }
+  .panel-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:16px 20px;
+    border-bottom:1px solid var(--border-hair-soft);
+  }
+  .panel-head h2{
+    font-family:var(--font-display);
+    font-size:14px;
+    font-weight:600;
+    letter-spacing:0.02em;
+  }
+  .panel-head .tag{
+    font-family:var(--font-mono);
+    font-size:10px;
+    color:var(--accent-signal);
+    background:var(--accent-signal-dim);
+    padding:4px 8px;
+    border-radius:100px;
+    letter-spacing:0.04em;
+  }
+
+  /* ---------- Transaction stream ---------- */
+  .stream-wrap{position:relative;max-height:520px;overflow-y:auto;}
+  .stream-scanline{
+    position:absolute;left:0;right:0;height:60px;
+    background:linear-gradient(180deg, rgba(79,209,255,0.09), transparent);
+    animation:scan 3.2s linear infinite;
+    pointer-events:none;
+  }
+  @keyframes scan{0%{top:-60px;}100%{top:100%;}}
+
+  table{width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px;}
+  thead th{
+    text-align:left;
+    font-size:10px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    padding:10px 20px;
+    position:sticky;top:0;
+    background:var(--bg-panel);
+    border-bottom:1px solid var(--border-hair-soft);
+    z-index:2;
+  }
+  tbody td{
+    padding:11px 20px;
+    border-bottom:1px solid var(--border-hair-soft);
+    color:var(--text-primary);
+    white-space:nowrap;
+  }
+  tbody tr{transition:background 0.2s;}
+  tbody tr:hover{background:rgba(255,255,255,0.02);}
+  tbody tr.row-new{animation:rowIn 0.6s ease;}
+  @keyframes rowIn{from{background:rgba(79,209,255,0.14);}to{background:transparent;}}
+
+  .risk-chip{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:3px 9px;border-radius:100px;
+    font-size:10.5px;font-weight:600;letter-spacing:0.02em;
+  }
+  .risk-chip .rdot{width:6px;height:6px;border-radius:50%;}
+  .risk-low{background:var(--accent-safe-dim);color:var(--accent-safe);}
+  .risk-low .rdot{background:var(--accent-safe);}
+  .risk-med{background:var(--accent-amber-dim);color:var(--accent-amber);}
+  .risk-med .rdot{background:var(--accent-amber);}
+  .risk-high{background:var(--accent-alert-dim);color:var(--accent-alert);}
+  .risk-high .rdot{background:var(--accent-alert);}
+
+  .amt{color:var(--text-primary);font-weight:600;}
+  .muted-cell{color:var(--text-muted);}
+
+  /* ---------- Side column ---------- */
+  .side-stack{display:flex;flex-direction:column;gap:18px;}
+
+  /* Risk gauge - signature element */
+  .gauge-wrap{padding:22px 20px 24px;display:flex;flex-direction:column;align-items:center;}
+  .gauge-figure{position:relative;width:220px;height:130px;}
+  .gauge-readout{
+    position:absolute;bottom:6px;left:0;right:0;
+    text-align:center;
+  }
+  .gauge-readout .val{
+    font-family:var(--font-display);
+    font-size:34px;
+    font-weight:700;
+  }
+  .gauge-readout .lbl{
+    font-family:var(--font-mono);
+    font-size:10px;
+    color:var(--text-muted);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    margin-top:2px;
+  }
+  .gauge-scale{
+    display:flex;justify-content:space-between;width:100%;
+    font-family:var(--font-mono);font-size:9.5px;color:var(--text-dim);
+    margin-top:8px;letter-spacing:0.03em;
+  }
+  .gauge-band{
+    display:flex;align-items:center;gap:16px;margin-top:16px;
+    font-family:var(--font-mono);font-size:10px;color:var(--text-muted);
+  }
+  .gauge-band span{display:flex;align-items:center;gap:5px;}
+  .gauge-band i{width:7px;height:7px;border-radius:50%;display:inline-block;}
+
+  /* Alert feed */
+  .alert-list{max-height:260px;overflow-y:auto;}
+  .alert-item{
+    display:flex;gap:12px;
+    padding:13px 20px;
+    border-bottom:1px solid var(--border-hair-soft);
+  }
+  .alert-item:last-child{border-bottom:none;}
+  .alert-icon{
+    width:30px;height:30px;border-radius:8px;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--accent-alert-dim);
+    color:var(--accent-alert);
+    font-family:var(--font-mono);font-size:13px;font-weight:700;
+  }
+  .alert-body p{font-size:12.5px;line-height:1.4;}
+  .alert-body .meta{
+    font-family:var(--font-mono);font-size:10px;color:var(--text-dim);margin-top:3px;
+  }
+  .alert-body b{color:var(--text-primary);}
+
+  /* Model metrics */
+  .metric-grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:1px;
+    background:var(--border-hair-soft);
+  }
+  .metric-cell{background:var(--bg-panel);padding:16px 20px;}
+  .metric-cell .m-label{font-family:var(--font-mono);font-size:10px;color:var(--text-muted);letter-spacing:0.05em;text-transform:uppercase;}
+  .metric-cell .m-value{font-family:var(--font-display);font-size:22px;font-weight:700;margin-top:6px;}
+  .metric-cell .m-bar{height:4px;border-radius:2px;background:var(--border-hair-soft);margin-top:10px;overflow:hidden;}
+  .metric-cell .m-bar i{display:block;height:100%;border-radius:2px;background:var(--accent-signal);}
+
+  .chart-pad{padding:16px 20px 20px;}
+
+  footer{
+    max-width:1400px;margin:36px auto 0;padding:0 28px;
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
+    font-family:var(--font-mono);font-size:10.5px;color:var(--text-dim);
+    letter-spacing:0.02em;
+  }
+  footer code{color:var(--accent-signal);}
+
+  @media (max-width:980px){
+    .main-grid{grid-template-columns:1fr;}
+    .kpi-row{grid-template-columns:1fr 1fr;}
+  }
+  @media (max-width:560px){
+    .kpi-row{grid-template-columns:1fr;}
+    .status-cluster{gap:14px;}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">S</div>
+    <div class="brand-text">
+      <h1>SENTRY</h1>
+      <p>CREDIT CARD FRAUD ALERT CONSOLE</p>
+    </div>
+  </div>
+  <div class="status-cluster">
+    <div class="status-pill"><span class="dot"></span> MODEL ACTIVE — RANDOM FOREST v1.3</div>
+    <div class="status-pill">API: <span id="api-mode" style="color:var(--accent-amber)">SIMULATED FEED</span></div>
+    <div id="clock">--:--:--</div>
+  </div>
+</div>
+
+<div class="shell">
+
+  <div class="eyebrow">System overview</div>
+  <div class="kpi-row">
+    <div class="kpi-card" style="--kpi-accent:var(--accent-signal)">
+      <div class="kpi-label">Transactions scored</div>
+      <div class="kpi-value" id="kpi-total">0</div>
+      <div class="kpi-delta" id="kpi-total-delta">+0 in last minute</div>
+    </div>
+    <div class="kpi-card" style="--kpi-accent:var(--accent-alert)">
+      <div class="kpi-label">Flagged as fraud</div>
+      <div class="kpi-value" id="kpi-fraud">0</div>
+      <div class="kpi-delta down" id="kpi-fraud-rate">0.00% of volume</div>
+    </div>
+    <div class="kpi-card" style="--kpi-accent:var(--accent-amber)">
+      <div class="kpi-label">Under review</div>
+      <div class="kpi-value" id="kpi-review">0</div>
+      <div class="kpi-delta" style="color:var(--accent-amber)">Medium risk band</div>
+    </div>
+    <div class="kpi-card" style="--kpi-accent:var(--accent-safe)">
+      <div class="kpi-label">Model accuracy</div>
+      <div class="kpi-value">99.1<small>%</small></div>
+      <div class="kpi-delta">Validated on holdout set</div>
+    </div>
+  </div>
+
+  <div class="eyebrow">Live monitoring</div>
+  <div class="main-grid">
+
+    <!-- Transaction stream -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Transaction Stream</h2>
+        <span class="tag">LIVE</span>
+      </div>
+      <div class="stream-wrap" id="stream-wrap">
+        <div class="stream-scanline"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Txn ID</th>
+              <th>Cardholder</th>
+              <th>Merchant</th>
+              <th>Amount</th>
+              <th>Risk score</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="stream-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Side column -->
+    <div class="side-stack">
+
+      <!-- Risk gauge -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Aggregate Risk Pulse</h2>
+        </div>
+        <div class="gauge-wrap">
+          <div class="gauge-figure">
+            <svg viewBox="0 0 220 130" width="220" height="130">
+              <path d="M 14 118 A 96 96 0 0 1 206 118" fill="none" stroke="var(--border-hair-soft)" stroke-width="14" stroke-linecap="round"/>
+              <path id="gauge-arc" d="M 14 118 A 96 96 0 0 1 206 118" fill="none" stroke="var(--accent-safe)" stroke-width="14" stroke-linecap="round"
+                    stroke-dasharray="301.6" stroke-dashoffset="301.6" style="transition:stroke-dashoffset 0.8s ease, stroke 0.8s ease;"/>
+              <line id="gauge-needle" x1="110" y1="118" x2="110" y2="34" stroke="var(--text-primary)" stroke-width="2.5" stroke-linecap="round" style="transform-origin:110px 118px; transition:transform 0.8s cubic-bezier(.4,1.4,.6,1);"/>
+              <circle cx="110" cy="118" r="6" fill="var(--text-primary)"/>
+            </svg>
+            <div class="gauge-readout">
+              <div class="val" id="gauge-value" style="color:var(--accent-safe)">12</div>
+              <div class="lbl">Risk index / 100</div>
+            </div>
+          </div>
+          <div class="gauge-scale"><span>0</span><span>50</span><span>100</span></div>
+          <div class="gauge-band">
+            <span><i style="background:var(--accent-safe)"></i>Low</span>
+            <span><i style="background:var(--accent-amber)"></i>Watch</span>
+            <span><i style="background:var(--accent-alert)"></i>Critical</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alert feed -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Flagged Alerts</h2>
+          <span class="tag" style="color:var(--accent-alert);background:var(--accent-alert-dim)" id="alert-count">0 open</span>
+        </div>
+        <div class="alert-list" id="alert-list">
+          <div class="alert-item">
+            <div class="alert-icon">!</div>
+            <div class="alert-body">
+              <p>Waiting for first high-risk transaction…</p>
+              <div class="meta">SYSTEM · standing by</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="eyebrow" style="margin-top:30px;">Model diagnostics</div>
+  <div class="main-grid">
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Fraud Detections — Last 12 Hours</h2>
+        <span class="tag">TREND</span>
+      </div>
+      <div class="chart-pad">
+        <canvas id="trendChart" height="230"></canvas>
+      </div>
+    </div>
+
+    <div class="side-stack">
+      <div class="panel">
+        <div class="panel-head"><h2>Random Forest — Holdout Metrics</h2></div>
+        <div class="metric-grid">
+          <div class="metric-cell">
+            <div class="m-label">Precision</div>
+            <div class="m-value">96.4%</div>
+            <div class="m-bar"><i style="width:96.4%"></i></div>
+          </div>
+          <div class="metric-cell">
+            <div class="m-label">Recall</div>
+            <div class="m-value">91.8%</div>
+            <div class="m-bar"><i style="width:91.8%"></i></div>
+          </div>
+          <div class="metric-cell">
+            <div class="m-label">F1 score</div>
+            <div class="m-value">94.0%</div>
+            <div class="m-bar"><i style="width:94%"></i></div>
+          </div>
+          <div class="metric-cell">
+            <div class="m-label">ROC AUC</div>
+            <div class="m-value">0.987</div>
+            <div class="m-bar"><i style="width:98.7%"></i></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Top Feature Importance</h2></div>
+        <div class="chart-pad">
+          <canvas id="featureChart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <span>Pipeline: Pandas → Data Cleaning → Scikit-learn Random Forest → <code>Flask API</code> → this dashboard</span>
+  <span>SENTRY console · internship build · v0.1</span>
+</footer>
+
+<script>
+/* =========================================================================
+   SENTRY DASHBOARD
+   -------------------------------------------------------------------------
+   This file is a self-contained front end. It ships with a data simulator
+   so it looks and behaves correctly with zero backend running, which is
+   useful for a demo or a portfolio screenshot.
+
+   TO WIRE UP YOUR REAL FLASK API:
+   Replace the calls inside `pollBackend()` below with real fetch() calls to
+   your Flask endpoints, for example:
+
+     GET  /api/transactions/latest   -> { id, time, cardholder, merchant,
+                                           amount, risk_score, status }
+     GET  /api/stats                 -> { total, fraud, review, risk_index }
+     GET  /api/model/metrics         -> { precision, recall, f1, roc_auc }
+     GET  /api/model/feature-importance -> [{ feature, importance }, ...]
+     GET  /api/trend/hourly          -> [{ hour, fraud_count }, ...]
+
+   If the fetch fails (e.g. no backend running yet), the code below falls
+   back to the built-in simulator automatically, so the dashboard never
+   looks broken during development.
+   ========================================================================= */
+
+const USE_LIVE_API = false;          // flip to true once your Flask API is running
+const API_BASE = "http://localhost:5000";
+
+// ---------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------
+const state = {
+  total: 0,
+  fraud: 0,
+  review: 0,
+  lastMinuteCount: 0,
+  txnRows: [],
+  alerts: [],
+  hourlyFraud: new Array(12).fill(0).map(() => Math.floor(Math.random() * 4)),
+};
+
+const MERCHANTS = ["Amazon Retail","Shell Gas #4471","Whole Foods Market","Steam Games","Uber Trip","Best Buy Electronics","Delta Airlines","Marriott Hotels","Netflix Inc.","Zara Fashion","DoorDash Order","Apple Store","CVS Pharmacy","Airbnb Stay","PlayStation Store"];
+const CARDHOLDERS = ["J. Rivera","A. Chen","M. Okafor","S. Kowalski","D. Patel","L. Novak","R. Alvarez","T. Nakamura","E. Larsson","K. Osei"];
+const FEATURES = [
+  {feature:"Transaction amount", importance:0.24},
+  {feature:"Merchant risk category", importance:0.19},
+  {feature:"Time since last txn", importance:0.16},
+  {feature:"Distance from home location", importance:0.13},
+  {feature:"Txn count (24h)", importance:0.11},
+  {feature:"Card present flag", importance:0.09},
+  {feature:"Hour of day", importance:0.08},
+];
+
+// ---------------------------------------------------------------------
+// Utilities
+// ---------------------------------------------------------------------
+function pa
